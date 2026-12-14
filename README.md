@@ -16,14 +16,16 @@ Earlier modules in this program covered log analysis, SIEM fundamentals, event c
 
 ## Features
 
-- Paste logs, or load a built-in sample, and click **Analyze**
+- Paste logs, or load a built-in sample, and click **Analyze logs**
 - Detects:
-  - **Brute-force attempts**: 4 or more failed logins for one account within 2 minutes, escalated to Critical if a successful login follows
-  - **Suspicious process launches**: known attacker tools and living-off-the-land binaries (`nc.exe`, `mimikatz.exe`, `psexec.exe`, encoded PowerShell, `certutil -decode`, and more)
-  - **Off-hours logins**: successful logins between 00:00 and 05:00 UTC
-- Severity breakdown (Critical / High / Medium / Low) with a visual bar chart
-- Click any finding to see the raw evidence, the reasoning behind the flag, and a recommended response
-- Overview stats: lines parsed, findings raised, distinct source IPs, time span covered
+  - **Brute-force attempts**: 4 or more failed logins for one account from the same source IP within 2 minutes, escalated to a higher risk score if a successful login follows
+  - **Suspicious process launches**: known attacker tools and living-off-the-land binaries, each mapped to a MITRE ATT&CK technique
+  - **Off-hours logins**: successful logins between 00:00 and 04:59 UTC
+- Risk score (0-100) per finding, driving severity (Critical/High/Medium/Low)
+- Search box and severity filter to narrow down findings
+- Event timeline view showing every parsed log line in order, color-coded by severity
+- Export all findings to CSV for reporting
+- Unparsed-line counter, so malformed input is visible rather than silently dropped
 - Light/dark theme toggle
 
 ## How It Works
