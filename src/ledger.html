@@ -3,381 +3,87 @@
 <head>
 <meta charset="UTF-8">
 <title>Ledger — Security Log Triage</title>
-<meta name="claude:search" content="Ledger is a security-log triage dashboard. Paste or load raw authentication and process logs, and it parses each line, flags brute-force logins, off-hour access and known attacker tool names, scores each finding by severity, and shows an event timeline. Resembles a lightweight SIEM or SOC analyst console.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{
-  --ink:#10141B; --panel:#171D27; --panel2:#1D2431; --line:#2A3241;
-  --text:#E9E6DD; --sub:#9AA4B2; --accent:#E8A33D; --teal:#3FA796;
-  --low:#4A7A9B; --med:#E8A33D; --high:#D9793C; --crit:#D85C4C;
-  --mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Consolas,monospace;
-  --sans:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
-  color-scheme: dark;
-}
-:root:not([data-theme="light"]), :root[data-theme="dark"]{
-  --ink:#10141B; --panel:#171D27; --panel2:#1D2431; --line:#2A3241; --text:#E9E6DD; --sub:#9AA4B2;
-}
-@media (prefers-color-scheme: light){
-  :root:not([data-theme="dark"]){
-    --ink:#F2F0EA; --panel:#FFFFFF; --panel2:#FAF8F3; --line:#DBD5C8; --text:#1B1F27; --sub:#5B6270;
-    color-scheme: light;
-  }
-}
-:root[data-theme="light"]{
-  --ink:#F2F0EA; --panel:#FFFFFF; --panel2:#FAF8F3; --line:#DBD5C8; --text:#1B1F27; --sub:#5B6270;
-}
-*{box-sizing:border-box;}
-html,body{height:100%;}
-body{
-  margin:0; background:var(--ink); color:var(--text); font-family:var(--sans);
-  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
-}
-body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--ink);}
-header{
-  position:sticky; top:0; top:env(safe-area-inset-top,0px); z-index:5;
-  display:flex; align-items:center; justify-content:space-between; gap:12px;
-  padding:16px 22px; border-bottom:1px solid var(--line); background:var(--ink);
-}
-.brand{display:flex; align-items:baseline; gap:10px;}
-.brand .mark{font-family:var(--mono); font-weight:600; color:var(--accent); font-size:14px; letter-spacing:.04em;}
-.brand h1{font-size:18px; margin:0; font-weight:700;}
-.brand .tag{font-size:12.5px; color:var(--sub);}
-.btn{
-  font-family:var(--sans); font-size:13.5px; font-weight:600; border:1px solid var(--line);
-  background:var(--panel2); color:var(--text); padding:9px 14px; border-radius:7px; cursor:pointer;
-}
-.btn:hover{border-color:var(--accent);}
-.btn.primary{background:var(--accent); color:#1B1407; border-color:var(--accent);}
-.btn.primary:hover{filter:brightness(1.08);}
-.btn:focus-visible, select:focus-visible, textarea:focus-visible, .row:focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
-main{max-width:1180px; margin:0 auto; padding:20px 22px 60px;}
-.layout{display:grid; grid-template-columns:360px 1fr; gap:18px;}
-@media (max-width:860px){ .layout{grid-template-columns:1fr;} }
-.panel{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px;}
-.panel + .panel{margin-top:16px;}
-.panel h2{font-size:12.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--sub); margin:0 0 12px; font-weight:600;}
-textarea{
-  width:100%; min-height:220px; resize:vertical; background:var(--panel2); color:var(--text);
-  border:1px solid var(--line); border-radius:7px; padding:10px; font-family:var(--mono); font-size:12.5px; line-height:1.5;
-}
-.input-actions{display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;}
-.stats{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
-.stat{background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:10px 12px;}
-.stat .n{font-family:var(--mono); font-size:22px; font-weight:600;}
-.stat .l{font-size:11.5px; color:var(--sub); margin-top:2px;}
-.sevbars{display:flex; flex-direction:column; gap:7px; margin-top:4px;}
-.sevrow{display:grid; grid-template-columns:62px 1fr 24px; align-items:center; gap:8px; font-size:12px;}
-.sevrow .label{color:var(--sub); font-family:var(--mono);}
-.track{height:7px; border-radius:4px; background:var(--panel2); overflow:hidden;}
-.fill{height:100%; border-radius:4px;}
-.findings-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;}
-.findings-head h2{margin:0;}
-table{width:100%; border-collapse:collapse; font-size:13px;}
-th{text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--sub); padding:6px 8px; border-bottom:1px solid var(--line);}
-td{padding:9px 8px; border-bottom:1px solid var(--line); vertical-align:top;}
-tr.row{cursor:pointer;}
-tr.row:hover td{background:var(--panel2);}
-tr.row.active td{background:var(--panel2); box-shadow:inset 2px 0 0 var(--accent);}
-.badge{display:inline-block; font-family:var(--mono); font-size:11px; font-weight:600; padding:2px 7px; border-radius:4px; letter-spacing:.02em;}
-.badge.crit{background:rgba(216,92,76,.18); color:var(--crit);}
-.badge.high{background:rgba(217,121,60,.18); color:var(--high);}
-.badge.med{background:rgba(232,163,61,.18); color:var(--med);}
-.badge.low{background:rgba(74,122,155,.18); color:var(--low);}
-.time{font-family:var(--mono); color:var(--sub); font-size:12px; white-space:nowrap;}
-.empty{padding:28px 10px; text-align:center; color:var(--sub); font-size:13.5px;}
-.detail{margin-top:16px;}
-.detail h3{margin:0 0 6px; font-size:15px;}
-.detail .meta{font-size:12px; color:var(--sub); margin-bottom:10px; font-family:var(--mono);}
-.detail .block{margin-top:10px;}
-.detail .block h4{font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--sub); margin:0 0 6px;}
-.evidence{background:var(--panel2); border:1px solid var(--line); border-radius:7px; padding:10px; font-family:var(--mono); font-size:12px; line-height:1.6; white-space:pre-wrap; overflow-x:auto;}
-.rec{font-size:13.5px; line-height:1.5;}
-footer{max-width:1180px; margin:10px auto 40px; padding:0 22px; color:var(--sub); font-size:11.5px;}
-a{color:var(--teal);}
+:root{--ink:#10141B;--panel:#171D27;--panel2:#1D2431;--line:#2A3241;--text:#E9E6DD;--sub:#9AA4B2;--accent:#E8A33D;--teal:#3FA796;--low:#4A9A78;--med:#E8A33D;--high:#D9793C;--crit:#D85C4C;--mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;--sans:'Inter',system-ui,sans-serif;color-scheme:dark}
+:root[data-theme="light"]{--ink:#F2F0EA;--panel:#FFF;--panel2:#FAF8F3;--line:#DBD5C8;--text:#1B1F27;--sub:#5B6270;color-scheme:light}
+*{box-sizing:border-box}html,body{min-height:100%}body{margin:0;background:var(--ink);color:var(--text);font-family:var(--sans);padding-top:env(safe-area-inset-top,0px)}header{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 22px;border-bottom:1px solid var(--line);background:var(--ink)}.brand{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.mark{font:600 14px var(--mono);color:var(--accent);letter-spacing:.04em}.brand h1{font-size:18px;margin:0}.tag{font-size:12px;color:var(--sub)}.btn,select{font:600 13px var(--sans);border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:9px 12px;border-radius:7px;cursor:pointer}.btn:hover{border-color:var(--accent)}.btn.primary{background:var(--accent);color:#1B1407;border-color:var(--accent)}button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible,.row:focus-visible{outline:2px solid var(--accent);outline-offset:2px}main{max-width:1280px;margin:auto;padding:20px 22px 50px}.layout{display:grid;grid-template-columns:350px 1fr;gap:18px}@media(max-width:900px){.layout{grid-template-columns:1fr}}.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}.panel+.panel{margin-top:16px}.panel h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--sub);margin:0 0 12px}textarea{width:100%;min-height:220px;resize:vertical;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:10px;font:12px/1.55 var(--mono)}.input-actions,.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stat{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0}.stat .n{font:600 21px var(--mono);overflow-wrap:anywhere}.stat .l{font-size:11px;color:var(--sub);margin-top:3px}.sevbars{display:flex;flex-direction:column;gap:7px;margin-top:14px}.sevrow{display:grid;grid-template-columns:65px 1fr 24px;align-items:center;gap:8px;font-size:12px}.sevrow .label{color:var(--sub);font-family:var(--mono)}.track{height:7px;border-radius:4px;background:var(--panel2);overflow:hidden}.fill{height:100%;border-radius:4px}.findings-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.findings-head h2{margin:0}table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--sub);padding:7px 8px;border-bottom:1px solid var(--line)}td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}tr.row{cursor:pointer}tr.row:hover td,tr.row.active td{background:var(--panel2)}tr.row.active td{box-shadow:inset 2px 0 0 var(--accent)}.badge{display:inline-block;font:600 10px var(--mono);padding:3px 7px;border-radius:4px}.badge.crit{background:#d85c4c2e;color:var(--crit)}.badge.high{background:#d9793c2e;color:var(--high)}.badge.med{background:#e8a33d2e;color:var(--med)}.badge.low{background:#4a9a782e;color:var(--low)}.time{font:11px var(--mono);color:var(--sub);white-space:nowrap}.empty{padding:28px 10px;text-align:center;color:var(--sub);font-size:13px}.detail{margin-top:16px}.detail h3{margin:0 0 6px;font-size:15px}.meta{font:11px/1.6 var(--mono);color:var(--sub);margin-bottom:10px}.block{margin-top:12px}.block h4{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--sub);margin:0 0 6px}.evidence{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:10px;font:11px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}.rec{font-size:13px;line-height:1.55}.filters{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 12px}.filters input{flex:1;min-width:150px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:9px 10px;font:12px var(--sans)}.timeline{display:flex;flex-direction:column;gap:9px}.event{display:grid;grid-template-columns:145px 12px 1fr;gap:10px;align-items:start;font-size:12px}.event time{font:11px var(--mono);color:var(--sub)}.dot{width:9px;height:9px;border-radius:50%;margin-top:3px;background:var(--teal);box-shadow:0 0 0 3px var(--panel2)}.dot.crit{background:var(--crit)}.dot.high{background:var(--high)}.dot.med{background:var(--med)}.event strong{font-weight:600}.muted{color:var(--sub)}.notice{font-size:11px;line-height:1.5;color:var(--sub);margin-top:10px}footer{max-width:1280px;margin:10px auto 35px;padding:0 22px;color:var(--sub);font-size:11px}
 </style>
 </head>
 <body>
-<header>
-  <div class="brand">
-    <span class="mark">LEDGER</span>
-    <h1>Security Log Triage</h1>
-    <span class="tag">paste logs &rarr; flag &rarr; explain</span>
-  </div>
-  <button class="btn" id="themeBtn" type="button" aria-label="Toggle light and dark theme">Theme</button>
-</header>
-
-<main>
-  <div class="layout">
-    <div>
-      <div class="panel">
-        <h2>Input</h2>
-        <textarea id="logInput" spellcheck="false" aria-label="Paste raw log lines here"></textarea>
-        <div class="input-actions">
-          <button class="btn primary" id="analyzeBtn" type="button">Analyze</button>
-          <button class="btn" id="sampleBtn" type="button">Load sample log</button>
-          <button class="btn" id="clearBtn" type="button">Clear</button>
-        </div>
-      </div>
-      <div class="panel">
-        <h2>Overview</h2>
-        <div class="stats">
-          <div class="stat"><div class="n" id="statLines">0</div><div class="l">log lines parsed</div></div>
-          <div class="stat"><div class="n" id="statFindings">0</div><div class="l">findings raised</div></div>
-          <div class="stat"><div class="n" id="statIPs">0</div><div class="l">distinct source IPs</div></div>
-          <div class="stat"><div class="n" id="statSpan">—</div><div class="l">time span covered</div></div>
-        </div>
-        <div class="sevbars" id="sevBars"></div>
-      </div>
-    </div>
-
-    <div>
-      <div class="panel">
-        <div class="findings-head"><h2>Findings</h2><span class="tag" id="findCount" style="color:var(--sub);font-size:12px;"></span></div>
-        <table id="findTable">
-          <thead><tr><th>Severity</th><th>Time</th><th>Finding</th></tr></thead>
-          <tbody id="findBody"></tbody>
-        </table>
-        <div class="empty" id="emptyMsg">Paste a log, or load the sample, then click Analyze.</div>
-      </div>
-      <div class="panel detail" id="detailPanel" style="display:none;">
-        <h3 id="dTitle"></h3>
-        <div class="meta" id="dMeta"></div>
-        <div class="block">
-          <h4>Evidence</h4>
-          <div class="evidence" id="dEvidence"></div>
-        </div>
-        <div class="block">
-          <h4>Why it was flagged</h4>
-          <div class="rec" id="dWhy"></div>
-        </div>
-        <div class="block">
-          <h4>Recommended response</h4>
-          <div class="rec" id="dRec"></div>
-        </div>
-      </div>
-    </div>
-  </div>
-</main>
-<footer>Runs entirely in your browser — nothing you paste is sent anywhere. Built as a capstone demo; detection rules are illustrative, not a production SIEM.</footer>
-
+<header><div class="brand"><span class="mark">LEDGER</span><h1>Security Log Triage</h1><span class="tag">paste logs → detect → investigate</span></div><button class="btn" id="themeBtn" type="button">Toggle theme</button></header>
+<main><div class="layout"><section>
+<div class="panel"><h2>Log input</h2><textarea id="logInput" spellcheck="false" aria-label="Paste raw log lines" placeholder="2026-12-12 02:14:03 auth FAILED user=admin src=203.0.113.45"></textarea><div class="input-actions"><button class="btn primary" id="analyzeBtn">Analyze logs</button><button class="btn" id="sampleBtn">Load sample</button><button class="btn" id="clearBtn">Clear</button></div><div class="notice">Expected format: YYYY-MM-DD HH:MM:SS type key=value. Timestamps without an offset are interpreted as UTC. Processing happens locally in this browser.</div></div>
+<div class="panel"><h2>Overview</h2><div class="stats"><div class="stat"><div class="n" id="statLines">0</div><div class="l">valid log lines</div></div><div class="stat"><div class="n" id="statFindings">0</div><div class="l">findings raised</div></div><div class="stat"><div class="n" id="statIPs">0</div><div class="l">distinct source IPs</div></div><div class="stat"><div class="n" id="statInvalid">0</div><div class="l">unparsed lines</div></div></div><div class="sevbars" id="sevBars"></div></div>
+</section><section>
+<div class="panel"><div class="findings-head"><h2>Security findings</h2><span class="tag" id="findCount">No analysis yet</span></div><div class="filters"><input id="searchInput" type="search" placeholder="Search finding, user, IP, host…" aria-label="Search findings"><select id="severityFilter" aria-label="Filter by severity"><option value="all">All severities</option><option value="crit">Critical</option><option value="high">High</option><option value="med">Medium</option><option value="low">Low</option></select><button class="btn" id="exportBtn">Export CSV</button></div><div style="overflow-x:auto"><table id="findTable"><thead><tr><th>Severity</th><th>Risk</th><th>Time (UTC)</th><th>Finding</th></tr></thead><tbody id="findBody"></tbody></table></div><div class="empty" id="emptyMsg">Paste logs or load the sample, then select Analyze logs.</div></div>
+<div class="panel detail" id="detailPanel" style="display:none"><h2>Investigation detail</h2><h3 id="dTitle"></h3><div class="meta" id="dMeta"></div><div class="block"><h4>Evidence</h4><div class="evidence" id="dEvidence"></div></div><div class="block"><h4>Why it was flagged</h4><div class="rec" id="dWhy"></div></div><div class="block"><h4>Recommended response</h4><div class="rec" id="dRec"></div></div><div class="block"><h4>MITRE ATT&CK reference</h4><div class="rec" id="dMitre"></div></div></div>
+<div class="panel"><div class="findings-head"><h2>Event timeline</h2><span class="tag" id="timelineCount">0 events</span></div><div class="timeline" id="timeline"><div class="empty">Timeline appears after analysis.</div></div></div>
+</section></div></main><footer>LEDGER is an educational log-triage prototype. Rules are illustrative and can produce false positives or miss threats; validate findings with endpoint and identity telemetry before taking action. No pasted logs are uploaded.</footer>
 <script>
-(function(){
-  "use strict";
-  var themeBtn=document.getElementById('themeBtn');
-  themeBtn.addEventListener('click',function(){
-    var cur=document.documentElement.getAttribute('data-theme');
-    var next = cur==='light' ? 'dark' : (cur==='dark' ? null : 'light');
-    if(next) document.documentElement.setAttribute('data-theme',next);
-    else document.documentElement.removeAttribute('data-theme');
-  });
-
-  var SUSPICIOUS_PROCS=['nc.exe','ncat.exe','mimikatz.exe','psexec.exe','powershell.exe -enc','certutil -decode','rundll32','wscript.exe','cmd.exe /c whoami'];
-
-  var SAMPLE=[
-"2026-12-31 02:14:03 auth FAILED user=admin src=203.0.113.45",
-"2026-12-31 02:14:05 auth FAILED user=admin src=203.0.113.45",
-"2026-12-31 02:14:07 auth FAILED user=admin src=203.0.113.45",
-"2026-12-31 02:14:09 auth FAILED user=admin src=203.0.113.45",
-"2026-12-31 02:14:11 auth SUCCESS user=admin src=203.0.113.45",
-"2026-12-31 02:20:12 proc NEW name=nc.exe host=WIN-SRV02 user=admin",
-"2026-12-31 09:02:10 auth SUCCESS user=yash src=10.0.0.14",
-"2026-12-31 09:15:40 auth FAILED user=svc_backup src=198.51.100.9",
-"2026-12-31 09:15:42 auth FAILED user=svc_backup src=198.51.100.9",
-"2026-12-31 09:30:02 auth SUCCESS user=priya src=10.0.0.22",
-"2026-12-31 03:41:18 auth SUCCESS user=rogers src=192.0.2.77",
-"2026-12-31 03:42:01 proc NEW name=powershell.exe -enc host=FILE01 user=rogers",
-"2026-12-31 14:05:00 auth SUCCESS user=yash src=10.0.0.14",
-"2026-12-31 14:06:12 proc NEW name=excel.exe host=WS-14 user=yash"
-  ].join("\n");
-
-  document.getElementById('sampleBtn').addEventListener('click',function(){
-    document.getElementById('logInput').value=SAMPLE;
-  });
-  document.getElementById('clearBtn').addEventListener('click',function(){
-    document.getElementById('logInput').value='';
-    render([], 0);
-  });
-  document.getElementById('analyzeBtn').addEventListener('click',function(){
-    var text=document.getElementById('logInput').value;
-    var lines=text.split("\n").map(function(l){return l.trim();}).filter(Boolean);
-    var parsed=lines.map(parseLine).filter(Boolean);
-    var findings=detect(parsed);
-    render(findings, parsed.length, parsed);
-  });
-
-  function parseLine(line){
-    var m=line.match(/^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\s+(\S+)\s+(.*)$/);
-    if(!m) return null;
-    var ts=m[1], type=m[2], rest=m[3];
-    var rec={raw:line, ts:ts, date:new Date(ts.replace(' ','T')), type:type};
-    var um=rest.match(/user=(\S+)/); if(um) rec.user=um[1];
-    var sm=rest.match(/src=(\S+)/); if(sm) rec.src=sm[1];
-    var nm=rest.match(/name=([^\s]+(?:\s-\S+)?)/); if(nm) rec.proc=nm[1];
-    rec.status = /FAILED/.test(rest) ? 'FAILED' : (/SUCCESS/.test(rest) ? 'SUCCESS' : null);
-    return rec;
-  }
-
-  function fmt(d){
-    if(isNaN(d)) return '';
-    return d.toISOString().slice(0,19).replace('T',' ');
-  }
-
-  function detect(parsed){
-    var findings=[];
-    var byUser={};
-    parsed.forEach(function(r){
-      if(r.type==='auth' && r.user){
-        byUser[r.user]=byUser[r.user]||[];
-        byUser[r.user].push(r);
-      }
-    });
-    Object.keys(byUser).forEach(function(user){
-      var events=byUser[user].slice().sort(function(a,b){return a.date-b.date;});
-      for(var i=0;i<events.length;i++){
-        if(events[i].status==='FAILED'){
-          var windowFails=[events[i]];
-          for(var j=i+1;j<events.length;j++){
-            if(events[j].status==='FAILED' && (events[j].date-events[i].date)<=120000){
-              windowFails.push(events[j]);
-            } else break;
-          }
-          if(windowFails.length>=4){
-            var next=events[i+windowFails.length];
-            var succeeded = next && next.status==='SUCCESS' && (next.date-windowFails[windowFails.length-1].date)<=120000;
-            findings.push({
-              severity: succeeded ? 'crit' : 'high',
-              ts: windowFails[0].ts,
-              title: (succeeded?'Likely brute-force success':'Brute-force attempt') + ' on account "'+user+'"',
-              evidence: windowFails.concat(succeeded?[next]:[]).map(function(e){return e.raw;}).join("\n"),
-              why: windowFails.length+' failed logins for "'+user+'" within two minutes from '+windowFails[0].src+
-                   (succeeded ? ', immediately followed by a successful login from the same source.' : ', with no successful login yet seen in this log.'),
-              rec: succeeded
-                ? 'Disable or reset the "'+user+'" account immediately, force a password change, review every action taken under this session, and block or investigate source '+windowFails[0].src+'.'
-                : 'Rate-limit or temporarily lock the "'+user+'" account, and add the source IP to a watch list in case the attack continues.'
-            });
-            i+=windowFails.length-1;
-          }
-        }
-      }
-    });
-
-    parsed.forEach(function(r){
-      if(r.type==='proc' && r.proc){
-        var hit=SUSPICIOUS_PROCS.find(function(p){return r.proc.toLowerCase().indexOf(p.toLowerCase())===0;});
-        if(hit){
-          findings.push({
-            severity:'high',
-            ts:r.ts,
-            title:'Suspicious process launched: '+r.proc,
-            evidence:r.raw,
-            why:'"'+r.proc+'" matches a known attacker tool or living-off-the-land technique, run as user "'+(r.user||'unknown')+'" on host '+(r.src||'the endpoint')+'.',
-            rec:'Isolate the host from the network, capture a memory/process snapshot before killing the process, and review what the account did immediately before and after.'
-          });
-        }
-      }
-    });
-
-    parsed.forEach(function(r){
-      if(r.type==='auth' && r.status==='SUCCESS' && !isNaN(r.date)){
-        var h=r.date.getUTCHours();
-        if(h>=0 && h<5){
-          findings.push({
-            severity:'med',
-            ts:r.ts,
-            title:'Off-hours login for "'+(r.user||'unknown')+'"',
-            evidence:r.raw,
-            why:'Successful login at '+r.ts.split(' ')[1]+' UTC falls outside typical business hours (00:00-05:00 flagged here).',
-            rec:'Confirm with the account owner whether this login was expected. If not, treat as a possible compromised credential and reset the password.'
-          });
-        }
-      }
-    });
-
-    findings.sort(function(a,b){ return a.ts<b.ts ? -1 : 1; });
-    return findings;
-  }
-
-  var SEV_ORDER={crit:0,high:1,med:2,low:3};
-  var SEV_LABEL={crit:'Critical',high:'High',med:'Medium',low:'Low'};
-
-  function render(findings, lineCount, parsed){
-    parsed = parsed || [];
-    document.getElementById('statLines').textContent=lineCount;
-    document.getElementById('statFindings').textContent=findings.length;
-    var ips={};
-    parsed.forEach(function(r){ if(r.src) ips[r.src]=1; });
-    document.getElementById('statIPs').textContent=Object.keys(ips).length;
-    var dates=parsed.map(function(r){return r.date;}).filter(function(d){return !isNaN(d);});
-    var span='—';
-    if(dates.length){
-      var min=new Date(Math.min.apply(null,dates)), max=new Date(Math.max.apply(null,dates));
-      span = fmt(min).slice(5,16)+' → '+fmt(max).slice(5,16);
-    }
-    document.getElementById('statSpan').textContent=span;
-
-    var counts={crit:0,high:0,med:0,low:0};
-    findings.forEach(function(f){ counts[f.severity]=(counts[f.severity]||0)+1; });
-    var max=Math.max(1,counts.crit,counts.high,counts.med,counts.low);
-    var bars=document.getElementById('sevBars'); bars.innerHTML='';
-    ['crit','high','med','low'].forEach(function(s){
-      var row=document.createElement('div'); row.className='sevrow';
-      var lab=document.createElement('div'); lab.className='label'; lab.textContent=SEV_LABEL[s];
-      var track=document.createElement('div'); track.className='track';
-      var fill=document.createElement('div'); fill.className='fill';
-      fill.style.width=(counts[s]/max*100)+'%';
-      fill.style.background='var(--'+s+')';
-      track.appendChild(fill);
-      var n=document.createElement('div'); n.style.fontFamily='var(--mono)'; n.style.fontSize='12px'; n.textContent=counts[s];
-      row.appendChild(lab); row.appendChild(track); row.appendChild(n);
-      bars.appendChild(row);
-    });
-
-    var body=document.getElementById('findBody'); body.innerHTML='';
-    var empty=document.getElementById('emptyMsg');
-    document.getElementById('findCount').textContent = findings.length ? (findings.length+' flagged') : '';
-    if(!findings.length){
-      empty.style.display='block';
-      document.getElementById('findTable').style.display='none';
-      document.getElementById('detailPanel').style.display='none';
-      return;
-    }
-    empty.style.display='none';
-    document.getElementById('findTable').style.display='table';
-
-    findings.forEach(function(f,idx){
-      var tr=document.createElement('tr'); tr.className='row'; tr.tabIndex=0;
-      tr.setAttribute('role','button');
-      tr.innerHTML='<td><span class="badge '+f.severity+'">'+SEV_LABEL[f.severity]+'</span></td>'+
-                   '<td class="time">'+f.ts.split(' ')[1]+'</td>'+
-                   '<td>'+escapeHtml(f.title)+'</td>';
-      tr.addEventListener('click',function(){ selectFinding(findings, idx); });
-      tr.addEventListener('keypress',function(e){ if(e.key==='Enter') selectFinding(findings, idx); });
-      body.appendChild(tr);
-    });
-    selectFinding(findings, 0);
-  }
-
-  function selectFinding(findings, idx){
-    var rows=document.querySelectorAll('#findBody tr');
-    rows.forEach(function(r,i){ r.classList.toggle('active', i===idx); });
-    var f=findings[idx];
-    document.getElementById('detailPanel').style.display='block';
-    document.getElementById('dTitle').textContent=f.title;
-    document.getElementById('dMeta').textContent='Severity: '+SEV_LABEL[f.severity]+'   |   '+f.ts+' UTC';
-    document.getElementById('dEvidence').textContent=f.evidence;
-    document.getElementById('dWhy').textContent=f.why;
-    document.getElementById('dRec').textContent=f.rec;
-  }
-
-  function escapeHtml(s){
-    return s.replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; });
-  }
-
-  render([], 0, []);
+(function(){'use strict';
+var parsedEvents=[],allFindings=[],visibleFindings=[];
+var $=function(id){return document.getElementById(id)};
+var LABEL={crit:'Critical',high:'High',med:'Medium',low:'Low'};
+var RULES=[
+ {match:/^nc(?:at)?\.exe$/i,mitre:'T1095 — Non-Application Layer Protocol',why:'Netcat/Ncat can provide raw network connections and may be used for remote shells or data transfer.'},
+ {match:/^mimikatz\.exe$/i,mitre:'T1003 — OS Credential Dumping',why:'Mimikatz is commonly associated with credential-access activity.'},
+ {match:/^psexec\.exe$/i,mitre:'T1569.002 — Service Execution',why:'PsExec can remotely execute processes through Windows services.'},
+ {match:/^powershell\.exe\s+-enc(?:odedcommand)?\b/i,mitre:'T1059.001 — PowerShell',why:'Encoded PowerShell commands can conceal script content and warrant investigation.'},
+ {match:/^certutil(?:\.exe)?\s+-decode\b/i,mitre:'T1140 — Deobfuscate/Decode Files or Information',why:'Certutil decoding can be abused to reconstruct files from encoded content.'},
+ {match:/^rundll32(?:\.exe)?\b/i,mitre:'T1218.011 — Rundll32',why:'Rundll32 is a legitimate Windows utility that can also be abused to execute code.'},
+ {match:/^wscript\.exe\b/i,mitre:'T1059.005 — Visual Basic',why:'Windows Script Host can execute scripts and should be checked against expected use.'},
+ {match:/^cmd\.exe\s+\/c\s+whoami\b/i,mitre:'T1033 — System Owner/User Discovery',why:'The command discovers the current account context and can appear during reconnaissance.'}
+];
+var SAMPLE=[
+'2026-12-12 02:14:03 auth FAILED user=admin src=203.0.113.45',
+'2026-12-12 02:14:05 auth FAILED user=admin src=203.0.113.45',
+'2026-12-12 02:14:07 auth FAILED user=admin src=203.0.113.45',
+'2026-12-12 02:14:09 auth FAILED user=admin src=203.0.113.45',
+'2026-12-12 02:14:11 auth SUCCESS user=admin src=203.0.113.45',
+'2026-12-12 02:20:12 proc NEW name=nc.exe host=WIN-SRV02 user=admin',
+'2026-12-12 09:02:10 auth SUCCESS user=yash src=10.0.0.14',
+'2026-12-12 09:15:40 auth FAILED user=svc_backup src=198.51.100.9',
+'2026-12-12 09:15:42 auth FAILED user=svc_backup src=198.51.100.9',
+'2026-12-12 09:30:02 auth SUCCESS user=priya src=10.0.0.22',
+'2026-12-12 03:41:18 auth SUCCESS user=rogers src=192.0.2.77',
+'2026-12-12 03:42:01 proc NEW name=powershell.exe -enc host=FILE01 user=rogers',
+'2026-12-12 14:05:00 auth SUCCESS user=yash src=10.0.0.14',
+'2026-12-12 14:06:12 proc NEW name=excel.exe host=WS-14 user=yash'
+].join('\n');
+$('themeBtn').addEventListener('click',function(){document.documentElement.dataset.theme=document.documentElement.dataset.theme==='light'?'dark':'light'});
+$('sampleBtn').addEventListener('click',function(){$('logInput').value=SAMPLE});
+$('clearBtn').addEventListener('click',function(){$('logInput').value='';parsedEvents=[];allFindings=[];$('statInvalid').textContent='0';render()});
+$('analyzeBtn').addEventListener('click',analyze);
+$('searchInput').addEventListener('input',filterFindings);$('severityFilter').addEventListener('change',filterFindings);
+$('exportBtn').addEventListener('click',exportCSV);
+function parseLine(line,index){
+ var m=line.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(?:\.\d+)?\s+(\S+)\s+(.*)$/);if(!m)return null;
+ var iso=m[1]+'T'+m[2]+'Z',date=new Date(iso);if(isNaN(date))return null;
+ var rest=m[4],fields={};var re=/(\w+)=((?:"[^"]*")|(?:'[^']*')|[^\s]+)/g,match;
+ while((match=re.exec(rest))!==null)fields[match[1]]=match[2].replace(/^["']|["']$/g,'');
+ var proc=fields.name||'';
+ if(fields.name){var tail=rest.slice(rest.indexOf('name=')+5).replace(/^["']/, '');var end=tail.search(/\s+(?:host|user|src|pid)=/);if(end>=0)tail=tail.slice(0,end);proc=tail.replace(/["']$/,'');}
+ return {raw:line,index:index,ts:m[1]+' '+m[2],date:date,type:m[3].toLowerCase(),user:fields.user||'',src:fields.src||'',host:fields.host||'',proc:proc,status:/\bFAILED\b/i.test(rest)?'FAILED':(/\bSUCCESS\b/i.test(rest)?'SUCCESS':'')};
+}
+function makeFinding(o){var risk=o.risk;return Object.assign({severity:risk>=90?'crit':risk>=70?'high':risk>=40?'med':'low',risk:risk,mitre:'—'},o)}
+function detect(events){var findings=[],groups={};
+ events.forEach(function(e){if(e.type==='auth'&&e.user&&e.src){var k=e.user+'|'+e.src;(groups[k]||(groups[k]=[])).push(e)}});
+ Object.keys(groups).forEach(function(key){var arr=groups[key].slice().sort(function(a,b){return a.date-b.date}),start=0;while(start<arr.length){if(arr[start].status!=='FAILED'){start++;continue}var failures=[arr[start]],j=start+1;while(j<arr.length&&arr[j].date-arr[start].date<=120000){if(arr[j].status==='FAILED')failures.push(arr[j]);j++}if(failures.length>=4){var last=failures[failures.length-1],success=arr.slice(arr.indexOf(last)+1).find(function(e){return e.status==='SUCCESS'&&e.date-last.date>=0&&e.date-last.date<=120000});var first=failures[0];findings.push(makeFinding({risk:success?96:78,ts:first.ts,date:first.date,title:(success?'Likely brute-force success':'Brute-force attempt')+' — '+first.user,asset:first.user,src:first.src,host:first.host,evidence:failures.concat(success?[success]:[]).map(function(e){return e.raw}).join('\n'),why:failures.length+' failed authentication attempts for account '+first.user+' from the same source IP ('+first.src+') occurred within two minutes.'+(success?' A successful login from that same IP followed within two minutes.':' No subsequent successful login from that IP was found in the detection window.'),rec:success?'Treat the account as potentially compromised: verify the login with the owner, revoke active sessions, reset credentials, review activity after authentication, and investigate/block the source IP according to your incident process.':'Apply rate limiting or a temporary account protection policy, monitor the source IP, and check whether other accounts were targeted.',mitre:'T1110 — Brute Force'}));start=j;}else start++;}});
+ events.forEach(function(e){if(e.type==='proc'&&e.proc){var rule=RULES.find(function(r){return r.match.test(e.proc)});if(rule)findings.push(makeFinding({risk:82,ts:e.ts,date:e.date,title:'Suspicious process — '+e.proc,asset:e.user||'Unknown user',src:e.src,host:e.host,evidence:e.raw,why:rule.why+' Observed on host '+(e.host||'not supplied')+' under user '+(e.user||'unknown')+'.',rec:'Validate the process path, signer, parent process, command line and expected business use. If confirmed malicious, follow your containment procedure and preserve relevant endpoint evidence before remediation.',mitre:rule.mitre}));}
+ if(e.type==='auth'&&e.status==='SUCCESS'&&e.date.getUTCHours()<5)findings.push(makeFinding({risk:48,ts:e.ts,date:e.date,title:'Off-hours login — '+(e.user||'unknown'),asset:e.user||'Unknown user',src:e.src,host:e.host,evidence:e.raw,why:'Successful login occurred between 00:00 and 04:59 UTC, a configurable illustrative off-hours window. Time zone and normal working patterns may differ.',rec:'Confirm the activity with the account owner and compare it with normal access patterns, VPN records, location and device telemetry. Do not treat the time alone as proof of compromise.',mitre:'T1078 — Valid Accounts'}));
+ });return findings.sort(function(a,b){return a.date-b.date});}
+function analyze(){var lines=$('logInput').value.split(/\r?\n/).map(function(x){return x.trim()}).filter(Boolean);parsedEvents=lines.map(parseLine).filter(Boolean);var invalid=lines.length-parsedEvents.length;allFindings=detect(parsedEvents);$('statInvalid').textContent=invalid;render();}
+function render(){ $('statLines').textContent=parsedEvents.length;$('statFindings').textContent=allFindings.length;var ips={};parsedEvents.forEach(function(e){if(e.src)ips[e.src]=1});$('statIPs').textContent=Object.keys(ips).length;
+ var counts={crit:0,high:0,med:0,low:0};allFindings.forEach(function(f){counts[f.severity]++});var max=Math.max(1,counts.crit,counts.high,counts.med,counts.low);$('sevBars').innerHTML='';['crit','high','med','low'].forEach(function(s){var row=document.createElement('div');row.className='sevrow';var label=document.createElement('div');label.className='label';label.textContent=LABEL[s];var track=document.createElement('div');track.className='track';var fill=document.createElement('div');fill.className='fill';fill.style.width=(counts[s]/max*100)+'%';fill.style.background='var(--'+s+')';track.appendChild(fill);var n=document.createElement('div');n.textContent=counts[s];row.append(label,track,n);$('sevBars').appendChild(row)});
+ $('timelineCount').textContent=parsedEvents.length+' events';var timeline=$('timeline');timeline.innerHTML='';if(!parsedEvents.length){timeline.innerHTML='<div class="empty">No valid events to display.</div>'}else{parsedEvents.slice().sort(function(a,b){return a.date-b.date}).forEach(function(e){var f=allFindings.find(function(x){return x.date.getTime()===e.date.getTime()&&x.evidence.indexOf(e.raw)>=0});var item=document.createElement('div');item.className='event';var time=document.createElement('time');time.textContent=e.ts+' UTC';var dot=document.createElement('span');dot.className='dot '+(f?f.severity:'');var desc=document.createElement('div');var label=(e.type==='auth'?'Authentication':e.type==='proc'?'Process':'Event');desc.textContent=label+' · '+(e.status||e.proc||e.raw.split(' ').slice(2).join(' '))+' · '+(e.user||'unknown user')+(e.src?' · '+e.src:'')+(e.host?' · '+e.host:'');item.append(time,dot,desc);timeline.appendChild(item)})}
+ filterFindings();}
+function filterFindings(){var q=$('searchInput').value.toLowerCase(),sev=$('severityFilter').value;visibleFindings=allFindings.filter(function(f){return(sev==='all'||f.severity===sev)&&[f.title,f.asset,f.src,f.host,f.why,f.mitre].join(' ').toLowerCase().includes(q)});var body=$('findBody');body.innerHTML='';$('findCount').textContent=visibleFindings.length+' / '+allFindings.length+' flagged';$('emptyMsg').style.display=visibleFindings.length?'none':'block';$('emptyMsg').textContent=allFindings.length?'No findings match the current filters.':'No findings detected in the parsed logs.';$('findTable').style.display=visibleFindings.length?'table':'none';if(!visibleFindings.length){$('detailPanel').style.display='none';return}visibleFindings.forEach(function(f,i){var tr=document.createElement('tr');tr.className='row';tr.tabIndex=0;var values=[LABEL[f.severity],f.risk,f.ts.split(' ')[1],f.title];values.forEach(function(v,j){var td=document.createElement('td');if(j===0){var b=document.createElement('span');b.className='badge '+f.severity;b.textContent=v;td.appendChild(b)}else{td.textContent=v;if(j===1)td.style.fontFamily='var(--mono)';if(j===2)td.className='time'}tr.appendChild(td)});tr.addEventListener('click',function(){selectFinding(i)});tr.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();selectFinding(i)}});body.appendChild(tr)});selectFinding(0);}
+function selectFinding(i){var f=visibleFindings[i];if(!f)return;Array.from($('findBody').children).forEach(function(r,n){r.classList.toggle('active',n===i)});$('detailPanel').style.display='block';$('dTitle').textContent=f.title;$('dMeta').textContent='Severity: '+LABEL[f.severity]+' · Risk score: '+f.risk+'/100 · '+f.ts+' UTC'+(f.src?' · Source: '+f.src:'')+(f.host?' · Host: '+f.host:'');$('dEvidence').textContent=f.evidence;$('dWhy').textContent=f.why;$('dRec').textContent=f.rec;$('dMitre').textContent=f.mitre;}
+function exportCSV(){if(!allFindings.length){alert('Analyze logs first. There are no findings to export.');return}var headers=['Severity','Risk score','Timestamp UTC','Finding','User/asset','Source IP','Host','MITRE ATT&CK','Why flagged','Recommended response','Evidence'];var rows=allFindings.map(function(f){return[LABEL[f.severity],f.risk,f.ts,f.title,f.asset,f.src,f.host,f.mitre,f.why,f.rec,f.evidence]});var csv=[headers].concat(rows).map(function(row){return row.map(function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'}).join(',')}).join('\r\n');var blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='ledger-security-findings.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url)}
+render();
 })();
 </script>
-</body>
-  </html>
+</body></html>
