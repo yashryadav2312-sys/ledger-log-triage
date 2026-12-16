@@ -4,7 +4,7 @@
 
 Ledger is a browser-based security log triage dashboard. Paste raw authentication and process logs, and it parses each line, flags suspicious patterns, scores them by severity, and explains why each finding matters and how to respond.
 
-**Live demo:** https://claude.ai/artifact/NE5p5F42k2D7jyNCDq52oL
+**Live demo:** https://ledger-log-dashboard.netlify.app
 
 **Author:** Yash, S.E. Electronics & Telecommunication, Shree L. R. Tiwari College of Engineering
 
